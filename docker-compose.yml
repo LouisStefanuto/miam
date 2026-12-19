@@ -5,7 +5,7 @@ services:
     env_file:
       - ./backend/.env
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -13,6 +13,9 @@ services:
       interval: 1s
       timeout: 5s
       retries: 10
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
 
   backend:
     build:
@@ -22,12 +25,17 @@ services:
     env_file:
       - ./backend/.env
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     depends_on:
       db:
         condition: service_healthy
     volumes:
       - images:/app/images
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
 
   frontend:
     build:
@@ -36,19 +44,19 @@ services:
     env_file:
       - ./frontend/.env
     ports:
-      - "3000:80"
+      - "127.0.0.1:3000:80"
     depends_on:
-      db:
-        condition: service_healthy
       backend:
         condition: service_started
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped
 
   dozzle:
     image: amir20/dozzle:latest
     container_name: miam-dozzle
     ports:
-      - "9999:8080"
+      - "127.0.0.1:9999:8080"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     profiles:
