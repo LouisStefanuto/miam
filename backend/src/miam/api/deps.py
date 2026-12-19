@@ -37,7 +37,7 @@ class AuthSettings(BaseSettings):
     jwt_expiration_minutes: int = 43200  # 30 days
     google_client_id: str
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file="../.env", extra="ignore")
 
 
 _security = HTTPBearer(auto_error=False)

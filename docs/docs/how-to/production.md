@@ -37,23 +37,21 @@ Minimum requirements:
 # On the server
 git clone https://github.com/LouisStefanuto/miam.git
 cd miam
-cp backend/.env.example backend/.env
-cp frontend/.env.example frontend/.env
+cp .env.template .env
+chmod 600 .env
 ```
 
 ## 2. Production env vars
 
-Edit `backend/.env`:
+Everything is configured in the single `.env` at the repo root (see [Environment](environment.md)). Edit it:
 
 ```env
 # Strong, randomly generated values — do NOT reuse the local defaults
 POSTGRES_USER=miam
-POSTGRES_PASSWORD=<long-random-password>
+POSTGRES_PASSWORD=<output of: openssl rand -hex 24>
 POSTGRES_DB=recipes
 
-DATABASE_URL=postgresql+psycopg2://miam:<long-random-password>@db:5432/recipes
-
-JWT_SECRET_KEY=<output of: python -c "import secrets; print(secrets.token_urlsafe(48))">
+JWT_SECRET_KEY=<output of: openssl rand -hex 32>
 
 GOOGLE_CLIENT_ID=<your prod client id>.apps.googleusercontent.com
 
@@ -61,18 +59,16 @@ GOOGLE_CLIENT_ID=<your prod client id>.apps.googleusercontent.com
 CORS_ORIGINS=["https://your-domain.com"]
 ```
 
-Edit `frontend/.env`:
+`DATABASE_URL` is not needed: Docker Compose builds it from the `POSTGRES_*` variables. The frontend reuses `GOOGLE_CLIENT_ID`.
 
-```env
-VITE_GOOGLE_CLIENT_ID=<your prod client id>.apps.googleusercontent.com
-```
+If you deploy with Portainer, do not upload the file: set these same variables in **Stacks > your stack > Environment variables**.
 
 !!! danger "Things to double-check before going live"
 
     - `JWT_SECRET_KEY` is unique per environment and has never been committed.
     - `CORS_ORIGINS` lists **only** your real frontend origin(s).
     - `POSTGRES_PASSWORD` is not the default `postgres`.
-    - The `.env` files are mode `600` and owned by the user running Docker.
+    - `.env` is mode `600`, owned by the user running Docker, and never committed.
 
 ## 3. Google OAuth for production
 
@@ -106,13 +102,13 @@ Do the same for the `backend` and `db` services — they should not be reachable
 ## 5. Launch
 
 ```bash
-docker compose up -d --build
+docker compose --env-file .env up -d
 ```
 
 `-d` runs the stack in the background. Tail logs to make sure migrations applied and the API booted:
 
 ```bash
-docker compose logs -f backend
+docker compose --env-file .env logs -f backend
 ```
 
 You should see:
@@ -143,7 +139,8 @@ That writes a timestamped `dump_YYYYMMDD_HHMMSS.sql` to the repo root. Ship it o
 
 ```bash
 git pull
-docker compose up -d --build
+docker compose --env-file .env pull
+docker compose --env-file .env up -d
 ```
 
 Migrations run automatically on backend startup. Pre-built images on Docker Hub are not published — the deployment builds from source on each update. If you want zero downtime, build images on a separate host (or in CI) and `docker compose pull` instead of `--build`.

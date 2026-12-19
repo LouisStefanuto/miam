@@ -41,7 +41,7 @@ uv sync --extra dev
 
         ```bash
         cd ..
-        docker compose up db backend
+        docker compose --env-file .env up db backend
         ```
 
 - **Option 2 - Manual**

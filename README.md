@@ -29,7 +29,13 @@ make install
 
 ## Run
 
-Launch project using `docker compose`.
+All configuration lives in a single `.env` at the root of the repo. Create it from the committed template and fill in the values (see the [environment docs](docs/docs/how-to/environment.md)):
+
+```bash
+cp .env.template .env     # or: make env
+```
+
+Launch project using `docker compose` (the Makefile points it to `.env` with `--env-file .env`).
 
 ```bash
 make start

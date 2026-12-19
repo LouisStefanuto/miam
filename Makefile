@@ -4,6 +4,9 @@
 
 PYTHON_VERSION = 3.13
 
+# Local commands: single root .env (see .env.template) + dev overlay that builds from source
+COMPOSE := docker compose --env-file .env -f docker-compose.yml -f docker-compose.dev.yml
+
 # Colors
 GREEN  := \033[0;32m
 YELLOW := \033[0;33m
@@ -25,6 +28,10 @@ help: ## Show this help message
 # COMMANDS                                                                      #
 #################################################################################
 
+.PHONY: env
+env: ## Create .env from .env.template (if missing)
+	@test -f .env && echo ".env already exists" || (cp .env.template .env && echo "Created .env: edit it before running make start")
+
 .PHONY: install
 install: ## Setup your project by installing dependencies and venv
 	cd backend
@@ -33,11 +40,11 @@ install: ## Setup your project by installing dependencies and venv
 
 .PHONY: start
 start: ## Start all containers
-	docker compose up --build
+	$(COMPOSE) up --build
 
 .PHONY: stop
 stop: ## Stop all containers
-	docker compose stop
+	$(COMPOSE) stop
 
 .PHONY: pre-commit
 pre-commit: ## Run pre-commit
@@ -45,12 +52,12 @@ pre-commit: ## Run pre-commit
 
 .PHONY: clean
 clean: ## Kill all containers and remove pgdata volume
-	docker compose down -v
+	$(COMPOSE) down -v
 	rm -rf ./backend/images
 
 .PHONY: db-dump
 db-dump: ## Dump the database to a SQL file
-	docker compose exec db pg_dump -U postgres recipes > dump_$(shell date +%Y%m%d_%H%M%S).sql
+	$(COMPOSE) exec db sh -c 'pg_dump -U "$$POSTGRES_USER" "$$POSTGRES_DB"' > dump_$(shell date +%Y%m%d_%H%M%S).sql
 	@echo "$(GREEN)Database dumped to dump_$$(date +%Y%m%d_%H%M%S).sql$(RESET)"
 
 .PHONY: docs
@@ -67,7 +74,7 @@ loadtest-headless: ## Run headless load test (50 users, 5/s ramp, 2 min)
 
 .PHONY: dozzle
 dozzle: ## Monitor container resource usage with Dozzle
-	docker compose up dozzle
+	$(COMPOSE) up dozzle
 
 .PHONY: amd
 amd: ## Build Docker images for linux/amd64

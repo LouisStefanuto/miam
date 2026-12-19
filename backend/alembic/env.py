@@ -11,7 +11,7 @@ class AlembicConfig(BaseSettings):
     database_url: str
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file="../.env",
         extra="ignore",
         env_file_encoding="utf-8",
         env_nested_delimiter="__",

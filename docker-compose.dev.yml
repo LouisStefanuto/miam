@@ -1,0 +1,37 @@
+# Local development overlay: builds the images from source (the ghcr.io images
+# are linux/amd64 only, which does not run natively on Apple Silicon) and
+# publishes db/backend on localhost for tests, Alembic and DB clients.
+#
+# Used by the Makefile (`make start`), on top of the base file:
+#   docker compose --env-file .env -f docker-compose.yml -f docker-compose.dev.yml up --build
+#
+# Never use it on the server: production runs docker-compose.yml alone.
+
+services:
+  db:
+    ports:
+      - "127.0.0.1:5432:5432"
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: miam-backend:dev
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: miam-frontend:dev
+
+  dozzle:
+    image: amir20/dozzle:latest
+    container_name: miam-dozzle
+    ports:
+      - "127.0.0.1:9999:8080"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    profiles:
+      - debug

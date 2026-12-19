@@ -42,26 +42,21 @@ For the full reasoning and how the token flow works, see [Authentication](concep
 
 ## 3. Configure the environment
 
-Copy the example env files and paste in your Client ID:
+All configuration lives in one `.env` file at the repo root. Create it from the committed [`.env.template`](https://github.com/LouisStefanuto/miam/blob/main/.env.template):
 
 ```bash
-cp backend/.env.example backend/.env
-cp frontend/.env.example frontend/.env
+cp .env.template .env     # or: make env
 ```
 
-In `backend/.env`:
+Then edit `.env`: paste in your Client ID and replace the `change-me` placeholders (`openssl rand -hex 24` for the database password, `openssl rand -hex 32` for the JWT key):
 
 ```env
+POSTGRES_PASSWORD=<random>
+JWT_SECRET_KEY=<random>
 GOOGLE_CLIENT_ID=<your-client-id>.apps.googleusercontent.com
 ```
 
-In `frontend/.env`:
-
-```env
-VITE_GOOGLE_CLIENT_ID=<your-client-id>.apps.googleusercontent.com
-```
-
-The other defaults are fine for local development.
+See [Environment](how-to/environment.md) for every variable.
 
 ## 4. Start the stack
 

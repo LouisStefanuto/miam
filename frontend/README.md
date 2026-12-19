@@ -34,7 +34,7 @@ npm install
 
         ```bash
         cd ..
-        docker compose up
+        docker compose --env-file .env up
         ```
 
 - **Option 2 - Manual**

@@ -1,4 +1,4 @@
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import { componentTagger } from "lovable-tagger";
@@ -6,6 +6,12 @@ import { VitePWA } from "vite-plugin-pwa";
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => ({
+  // Single .env at the repo root: the frontend reuses the backend's GOOGLE_CLIENT_ID.
+  define: {
+    "import.meta.env.VITE_GOOGLE_CLIENT_ID": JSON.stringify(
+      loadEnv(mode, path.resolve(__dirname, ".."), "").GOOGLE_CLIENT_ID ?? "",
+    ),
+  },
   server: {
     host: "::",
     port: 3000,
