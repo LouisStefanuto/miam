@@ -43,8 +43,6 @@ services:
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY is required}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?GOOGLE_CLIENT_ID is required}
       CORS_ORIGINS: ${CORS_ORIGINS:-["http://localhost","http://localhost:3000"]}
-    expose:
-      - "8000"
     depends_on:
       db:
         condition: service_healthy
