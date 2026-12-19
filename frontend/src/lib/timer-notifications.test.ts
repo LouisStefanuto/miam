@@ -3,7 +3,7 @@ import {
   cancelDoneNotification,
   clearDoneNotifications,
   clearNotification,
-  formatRemainingLabel,
+  formatEndTime,
   notificationsAllowed,
   notificationsEnabled,
   scheduleDoneNotification,
@@ -83,18 +83,15 @@ describe('preference', () => {
   });
 });
 
-describe('remaining time', () => {
-  it('reads as the clock on the chip', () => {
-    expect(formatRemainingLabel(8 * 60_000)).toBe('08:00');
-    expect(formatRemainingLabel(272_000)).toBe('04:32');
-    expect(formatRemainingLabel(90 * 60_000)).toBe('1:30:00');
-    expect(formatRemainingLabel(1_500)).toBe('00:02');
-    expect(formatRemainingLabel(-100)).toBe('00:00');
+describe('end time', () => {
+  it('reads as a wall-clock time', () => {
+    expect(formatEndTime(new Date('2024-01-01T14:32:00').getTime())).toBe('14:32');
+    expect(formatEndTime(new Date('2024-01-01T09:05:30').getTime())).toBe('09:05');
   });
 });
 
 describe('cards', () => {
-  it('leads with the running clock, over the timer it belongs to', async () => {
+  it('names the timer and says when it rings', async () => {
     const endsAt = new Date('2024-01-01T14:32:00').getTime();
     vi.spyOn(Date, 'now').mockReturnValue(new Date('2024-01-01T14:24:00').getTime());
     showRunningNotification({ id: 'step-1', label: '10 min', endsAt, url: '/recipe/1' });
@@ -102,8 +99,8 @@ describe('cards', () => {
 
     expect(showNotification).toHaveBeenCalledTimes(1);
     const [title, options] = showNotification.mock.calls[0];
-    expect(title).toBe('08:00');
-    expect(options.body).toBe('Minuteur 10 min');
+    expect(title).toBe('Minuteur 10 min');
+    expect(options.body).toBe('Prêt à 14:32');
     expect(options.tag).toBe('miam-timer-step-1');
     expect(options.silent).toBe(true);
     expect(options.data.url).toBe('/recipe/1');
@@ -135,12 +132,12 @@ describe('cards', () => {
     expect(paused.data.remainingMs).toBe(272_000);
   });
 
-  it('freezes the clock of a paused timer', async () => {
+  it('states what is left on a paused timer', async () => {
     showPausedNotification({ id: 'step-1', label: '10 min', remainingMs: 272_000 });
     await flush();
 
-    expect(showNotification.mock.calls[0][0]).toBe('04:32');
-    expect(showNotification.mock.calls[0][1].body).toBe('Minuteur 10 min, en pause');
+    expect(showNotification.mock.calls[0][0]).toBe('Minuteur 10 min, en pause');
+    expect(showNotification.mock.calls[0][1].body).toBe('04:32 restantes');
   });
 
   it('rings loud when the app is not on screen', async () => {

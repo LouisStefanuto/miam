@@ -6,14 +6,12 @@
  * read — on the lock screen — and turns the ring into something that shows up
  * even when the app is not on screen.
  *
- * A notification has no clock of its own, so the countdown is animated by
- * reposting the card every second. Two things do that:
- *  - this module, from the page, while the app is awake;
- *  - `public/sw-timers.js`, from the service worker, once the screen is locked
- *    and the page frozen — which is also when it posts the ring, since the
- *    page's own tick may by then be minutes late.
- * Both write under the same tag per timer, so a repost replaces the card in
- * place, silently, instead of stacking a second one.
+ * A notification has no clock of its own, and reposting it every second to fake
+ * one wakes the device up for nothing. The card therefore states when the timer
+ * ends ("Prêt à 14:32") and is posted once per state change. The ring is posted
+ * by `public/sw-timers.js` from a single timeout, since the page may be frozen
+ * by then; the page posts it too when it wakes up. Both write under the same
+ * tag per timer, so the second post replaces the first in place.
  */
 
 import { formatClock } from '@/lib/parse-durations';
@@ -146,31 +144,26 @@ async function close(id: string) {
   }
 }
 
-/**
- * The countdown as it reads on the card: `08:12`, the same clock as the chip.
- *
- * A notification cannot tick on its own, so the card is reposted — same tag,
- * silently, in place — every time this string changes, which is once a second.
- * Whoever is awake does the reposting: the page, or the service worker once the
- * screen is locked and the page frozen.
- */
-export function formatRemainingLabel(remainingMs: number): string {
-  return formatClock(Math.max(0, remainingMs));
+/** Wall-clock time as `14:32`, the moment a running timer rings. */
+export function formatEndTime(endsAt: number): string {
+  const date = new Date(endsAt);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 /**
- * Ongoing card for a running timer: the clock in the title, where it is read at
- * a glance, just enough under it to tell two timers apart, and the two buttons
- * that spare a trip back into the app.
+ * Ongoing card for a running timer: which timer it is, when it rings, and the
+ * two buttons that spare a trip back into the app. Static — nothing reposts it
+ * until the timer changes state.
  *
  * Everything the buttons need travels in `data` — the worker handling the press
  * has no state of its own, and the page that does may be frozen.
  */
 export function showRunningNotification(timer: TimerNotification) {
   if (timer.endsAt === undefined) return;
-  void show(formatRemainingLabel(timer.endsAt - Date.now()), {
+  void show(`Minuteur ${timer.label}`, {
     tag: tagOf(timer.id),
-    body: `Minuteur ${timer.label}`,
+    body: `Prêt à ${formatEndTime(timer.endsAt)}`,
     icon: ICON,
     badge: BADGE,
     silent: true,
@@ -182,9 +175,9 @@ export function showRunningNotification(timer: TimerNotification) {
 
 export function showPausedNotification(timer: TimerNotification) {
   const remainingMs = timer.remainingMs ?? 0;
-  void show(formatRemainingLabel(remainingMs), {
+  void show(`Minuteur ${timer.label}, en pause`, {
     tag: tagOf(timer.id),
-    body: `Minuteur ${timer.label}, en pause`,
+    body: `${formatClock(Math.max(0, remainingMs))} restantes`,
     icon: ICON,
     badge: BADGE,
     silent: true,

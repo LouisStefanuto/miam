@@ -2,13 +2,13 @@
  * Timer half of the service worker, pulled in by the generated Workbox worker
  * (see `workbox.importScripts` in `vite.config.ts`).
  *
- * A locked screen freezes the page: the countdown on its card stops being
- * refreshed and the alarm it would have fired arrives late, or not at all. The
- * worker is not tied to the page's lifetime, so it keeps the card counting down
- * and posts the ring itself.
+ * A locked screen freezes the page: the alarm it would have fired arrives late,
+ * or not at all. The worker is not tied to the page's lifetime, so it posts the
+ * ring itself, from a single timeout. The card shows the end time and is never
+ * refreshed, so there is no polling.
  *
  * Best effort by design: the browser may shut the worker down before the
- * timeout fires. The page reposts the same card, under the same tag, as soon as
+ * timeout fires. The page posts the same card, under the same tag, as soon as
  * it wakes up — whichever comes first wins, and the other replaces it in place.
  */
 
@@ -35,10 +35,7 @@ function miamCancel(id) {
   miamTimeouts.delete(id);
 }
 
-/**
- * The countdown as `formatClock` writes it in the app — the card must not
- * change shape depending on which side posted it last.
- */
+/** `mm:ss` or `h:mm:ss`, as `formatClock` writes it in the app. */
 function miamRemainingLabel(remaining) {
   const total = Math.max(0, Math.ceil(remaining / 1000));
   const hours = Math.floor(total / 3600);
@@ -48,39 +45,37 @@ function miamRemainingLabel(remaining) {
   return hours > 0 ? hours + ':' + pad(minutes) + ':' + pad(seconds) : pad(minutes) + ':' + pad(seconds);
 }
 
-/** Next whole second, which is when the card would read differently. */
-function miamNextRefresh(remaining) {
-  return Math.min(remaining, remaining % 1000 || 1000);
+/** Wall-clock end as `14:32`, same as `formatEndTime` in the app. */
+function miamEndTime(endsAt) {
+  const date = new Date(endsAt);
+  const pad = (n) => String(n).padStart(2, '0');
+  return pad(date.getHours()) + ':' + pad(date.getMinutes());
 }
 
-/**
- * Reposts the card a second at a time, so the countdown keeps running in the
- * shade, then posts the ring. The page cannot do this while it is frozen behind
- * a locked screen — which is exactly when the card is all there is to read.
- *
- * The ticking is also what keeps the worker itself awake: a worker with nothing
- * pending is shut down within seconds, and would take the ring with it.
- */
-function miamTick(timer) {
-  const remaining = timer.endsAt - Date.now();
-  if (remaining <= 0) {
-    miamTimeouts.delete(timer.id);
-    // Takes the chrono's place, under the same tag: the countdown turns into
-    // its own answer instead of leaving a card stuck at 00:00.
-    self.registration.showNotification("C'est prêt !", {
-      tag: MIAM_TAG_PREFIX + timer.id,
-      body: 'Minuteur ' + (timer.label || ''),
-      icon: MIAM_ICON,
-      badge: MIAM_ICON,
-      requireInteraction: true,
-      vibrate: MIAM_VIBRATION,
-      data: { url: timer.url, done: true },
-    });
-    return;
-  }
-  self.registration.showNotification(miamRemainingLabel(remaining), {
+function miamRing(timer) {
+  miamTimeouts.delete(timer.id);
+  // Takes the card's place, under the same tag.
+  self.registration.showNotification("C'est prêt !", {
     tag: MIAM_TAG_PREFIX + timer.id,
     body: 'Minuteur ' + (timer.label || ''),
+    icon: MIAM_ICON,
+    badge: MIAM_ICON,
+    requireInteraction: true,
+    vibrate: MIAM_VIBRATION,
+    data: { url: timer.url, done: true },
+  });
+}
+
+/** Posts the running card once, then rings at the end with a single timeout. */
+function miamStart(timer) {
+  const remaining = timer.endsAt - Date.now();
+  if (remaining <= 0) {
+    miamRing(timer);
+    return;
+  }
+  self.registration.showNotification('Minuteur ' + (timer.label || ''), {
+    tag: MIAM_TAG_PREFIX + timer.id,
+    body: 'Prêt à ' + miamEndTime(timer.endsAt),
     icon: MIAM_ICON,
     badge: MIAM_BADGE,
     silent: true,
@@ -88,16 +83,13 @@ function miamTick(timer) {
     actions: MIAM_RUNNING_ACTIONS,
     data: { url: timer.url, label: timer.label, endsAt: timer.endsAt },
   });
-  miamTimeouts.set(
-    timer.id,
-    setTimeout(() => miamTick(timer), miamNextRefresh(remaining)),
-  );
+  miamTimeouts.set(timer.id, setTimeout(() => miamRing(timer), remaining));
 }
 
 function miamShowPaused(timer) {
-  self.registration.showNotification(miamRemainingLabel(timer.remainingMs), {
+  self.registration.showNotification('Minuteur ' + (timer.label || '') + ', en pause', {
     tag: MIAM_TAG_PREFIX + timer.id,
-    body: 'Minuteur ' + (timer.label || '') + ', en pause',
+    body: miamRemainingLabel(timer.remainingMs) + ' restantes',
     icon: MIAM_ICON,
     badge: MIAM_BADGE,
     silent: true,
@@ -110,7 +102,7 @@ function miamShowPaused(timer) {
 function miamSchedule(timer) {
   if (!timer || typeof timer.id !== 'string' || typeof timer.endsAt !== 'number') return;
   miamCancel(timer.id);
-  miamTick(timer);
+  miamStart(timer);
 }
 
 self.addEventListener('message', (event) => {
@@ -138,7 +130,7 @@ async function miamHandleAction(action, id, data, notification) {
       remainingMs: Math.max(0, (data.endsAt || Date.now()) - Date.now()),
     });
   } else {
-    miamTick({
+    miamStart({
       id,
       label: data.label,
       url: data.url,

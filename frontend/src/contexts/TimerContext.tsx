@@ -4,7 +4,6 @@ import {
   cancelDoneNotification,
   clearDoneNotifications,
   clearNotification,
-  formatRemainingLabel,
   notificationsAllowed,
   notificationsEnabled,
   requestNotificationPermission,
@@ -185,26 +184,24 @@ export function TimerProvider({ children }: { children: ReactNode }) {
     }
   }, [specs]);
 
-  /** Last card posted per timer, so a tick only reposts a changed countdown. */
+  /** Last card posted per timer, so a card is only posted when its state changes. */
   const postedCards = useRef(new Map<string, string>());
 
-  // Keeps the lock screen cards counting down. A notification cannot tick on
-  // its own, so it is reposted — under the same tag, silently — each time its
-  // clock would read differently: once a second, out of the two ticks that ran.
+  // Posts the lock screen card of each timer once per state change (started,
+  // paused, resumed). The card shows the end time, so it needs no ticking.
   useEffect(() => {
     if (!notificationsEnabled()) return;
     const live = new Set<string>();
     for (const spec of specs) {
       live.add(spec.id);
       // A timer that has run out belongs to the "c'est prêt" card. Its chrono
-      // must not be reposted over it — the two effects run in the same pass,
-      // this one last, and a card reading 00:00 would bury the ring.
+      // must not be posted over it.
       if (spec.doneAt !== undefined || (spec.endsAt !== undefined && spec.endsAt <= now)) continue;
       const running = spec.endsAt !== undefined;
       const remainingMs = running
         ? Math.max(0, spec.endsAt! - now)
         : spec.remainingMs ?? spec.totalMs;
-      const card = `${running ? 'run' : 'pause'}:${formatRemainingLabel(remainingMs)}`;
+      const card = running ? `run:${spec.endsAt}` : `pause:${remainingMs}`;
       if (postedCards.current.get(spec.id) === card) continue;
       postedCards.current.set(spec.id, card);
       const timer = { id: spec.id, label: spec.label, url: currentPath() };

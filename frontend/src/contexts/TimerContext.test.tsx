@@ -88,7 +88,7 @@ afterEach(() => {
 });
 
 describe('lock screen cards', () => {
-  it('reposts the card every second, so the clock runs in the shade', async () => {
+  it('posts the card once, with no repost while the timer runs', async () => {
     render(
       <TimerProvider>
         <Harness />
@@ -101,26 +101,12 @@ describe('lock screen cards', () => {
     expect(showRunningNotification).toHaveBeenCalledTimes(1);
     expect(showRunningNotification.mock.calls[0][0].endsAt - Date.now()).toBe(180_000);
 
-    // The provider ticks twice a second; the card only changes once, so the
-    // half-second in between is not worth a repost.
-    await act(async () => {
-      vi.advanceTimersByTime(500);
-    });
-    expect(showRunningNotification).toHaveBeenCalledTimes(1);
-
-    await act(async () => {
-      vi.advanceTimersByTime(500);
-    });
-    expect(showRunningNotification).toHaveBeenCalledTimes(2);
-
-    // One second at a time: jumping ten at once would batch into a single
-    // render, and count renders rather than seconds.
     for (let second = 0; second < 10; second++) {
       await act(async () => {
         vi.advanceTimersByTime(1_000);
       });
     }
-    expect(showRunningNotification).toHaveBeenCalledTimes(12);
+    expect(showRunningNotification).toHaveBeenCalledTimes(1);
   });
 
   it('lets the ring have the last word, with no 00:00 posted over it', async () => {
@@ -181,7 +167,7 @@ describe('lock screen cards', () => {
     await act(async () => {
       vi.advanceTimersByTime(1_000);
     });
-    expect(showRunningNotification).toHaveBeenCalled();
+    expect(showRunningNotification).toHaveBeenCalledTimes(1);
   });
 
   it('posts a paused card, and hands the ring back to the worker on resume', async () => {
