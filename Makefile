@@ -4,8 +4,8 @@
 
 PYTHON_VERSION = 3.13
 
-# Every compose command reads the single .env at the repo root (see .env.template)
-COMPOSE := docker compose --env-file .env
+# Local commands: single root .env (see .env.template) + dev overlay that builds from source
+COMPOSE := docker compose --env-file .env -f docker-compose.yml -f docker-compose.dev.yml
 
 # Colors
 GREEN  := \033[0;32m
