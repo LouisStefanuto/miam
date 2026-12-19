@@ -1,6 +1,7 @@
 """Define how the domain interacts with infrastructure."""
 
 from abc import ABC, abstractmethod
+from collections.abc import Iterable
 from pathlib import Path
 from uuid import UUID
 
@@ -268,3 +269,14 @@ class JwtTokenPort(ABC):
         Raises:
             ValueError: If the token is invalid or expired.
         """
+
+
+class ShareEventPublisherPort(ABC):
+    """Secondary port to tell connected users that their shares changed.
+
+    The event carries no data: it only means "your shares changed, refetch".
+    """
+
+    @abstractmethod
+    def shares_changed(self, user_ids: Iterable[UUID]) -> None:
+        """Notify the given users, if they are connected. Never raises."""

@@ -27,6 +27,7 @@ from miam.domain.ports_secondary import (
     MarkdownExporterPort,
     RecipeRepositoryPort,
     RecipeShareRepositoryPort,
+    ShareEventPublisherPort,
     UserRepositoryPort,
     WordExporterPort,
 )
@@ -180,10 +181,12 @@ class RecipeShareService(RecipeShareServicePort):
         share_repo: RecipeShareRepositoryPort,
         user_repo: UserRepositoryPort,
         recipe_repo: RecipeRepositoryPort,
+        events: ShareEventPublisherPort,
     ):
         self.share_repo = share_repo
         self.user_repo = user_repo
         self.recipe_repo = recipe_repo
+        self.events = events
 
     def share_recipe(
         self, recipe_id: UUID, email: str, role: ShareRole, user_id: UUID
@@ -205,7 +208,9 @@ class RecipeShareService(RecipeShareServicePort):
         if existing is not None:
             raise ValueError("Recipe is already shared with this user")
 
-        return self.share_repo.create_share(recipe_id, user_id, target.id, role)
+        share = self.share_repo.create_share(recipe_id, user_id, target.id, role)
+        self.events.shares_changed([target.id])
+        return share
 
     def get_pending_shares(self, user_id: UUID) -> list[RecipeShareEntity]:
         return self.share_repo.get_pending_shares_for_user(user_id)
@@ -222,10 +227,16 @@ class RecipeShareService(RecipeShareServicePort):
         result = self.share_repo.update_share_status(share_id, ShareStatus.accepted)
         if result is None:
             raise ValueError("Failed to update share")
+        self.events.shares_changed([result.shared_by_user_id, user_id])
         return result
 
     def accept_all_shares(self, user_id: UUID) -> list[RecipeShareEntity]:
-        return self.share_repo.accept_all_pending_shares(user_id)
+        shares = self.share_repo.accept_all_pending_shares(user_id)
+        if shares:
+            self.events.shares_changed(
+                {user_id, *(share.shared_by_user_id for share in shares)}
+            )
+        return shares
 
     def reject_share(self, share_id: UUID, user_id: UUID) -> RecipeShareEntity:
         share = self.share_repo.get_share_by_id(share_id)
@@ -236,6 +247,7 @@ class RecipeShareService(RecipeShareServicePort):
         result = self.share_repo.update_share_status(share_id, ShareStatus.rejected)
         if result is None:
             raise ValueError("Failed to update share")
+        self.events.shares_changed([result.shared_by_user_id, user_id])
         return result
 
     def remove_share(self, share_id: UUID, user_id: UUID) -> bool:
@@ -245,14 +257,22 @@ class RecipeShareService(RecipeShareServicePort):
         # Owner can revoke any share; shared user can remove their own
         if share.shared_by_user_id != user_id and share.shared_with_user_id != user_id:
             raise ValueError("Not authorized to remove this share")
-        return self.share_repo.delete_share(share_id)
+        deleted = self.share_repo.delete_share(share_id)
+        if deleted:
+            self.events.shares_changed(
+                [share.shared_by_user_id, share.shared_with_user_id]
+            )
+        return deleted
 
     def leave_recipe(self, recipe_id: UUID, user_id: UUID) -> bool:
         """Remove yourself from a shared recipe by recipe ID."""
         share = self.share_repo.get_share_for_recipe_and_user(recipe_id, user_id)
         if share is None:
             return False
-        return self.share_repo.delete_share(share.id)
+        deleted = self.share_repo.delete_share(share.id)
+        if deleted:
+            self.events.shares_changed([share.shared_by_user_id, user_id])
+        return deleted
 
     def get_recipe_shares(
         self, recipe_id: UUID, user_id: UUID

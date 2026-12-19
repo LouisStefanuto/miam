@@ -5,7 +5,16 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from miam import __version__
-from miam.api.routes import auth, export, images, import_recipes, recipes, root, shares
+from miam.api.routes import (
+    auth,
+    events,
+    export,
+    images,
+    import_recipes,
+    recipes,
+    root,
+    shares,
+)
 
 
 class CorsSettings(BaseSettings):
@@ -39,6 +48,7 @@ api_router.include_router(images.router)
 api_router.include_router(export.router)
 api_router.include_router(import_recipes.router)
 api_router.include_router(shares.router)
+api_router.include_router(events.router)
 
 app.include_router(api_router)
 app.include_router(root.router)

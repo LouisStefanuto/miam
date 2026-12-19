@@ -22,7 +22,6 @@ export function usePendingSharesCount() {
   return useQuery<number>({
     queryKey: ['shares', 'pending', 'count'],
     queryFn: fetchPendingSharesCount,
-    refetchInterval: 30000, // poll every 30s
   });
 }
 
