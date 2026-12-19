@@ -1,66 +1,67 @@
+# Miam stack (images from ghcr.io, see .github/workflows/docker-publish.yml).
+#
+# All configuration comes from the single `.env` file at the repo root
+# (template: `.env.template`). Launch with:
+#   docker compose --env-file .env up -d      (or `make start`)
+# On Portainer, set the same variables in Stacks > miam > Environment variables.
+#
+# Required variables: POSTGRES_PASSWORD, JWT_SECRET_KEY, GOOGLE_CLIENT_ID.
+#
+# Networking:
+#   - db and backend publish nothing: they are only reachable from the other
+#     services of this stack (by service name: db, backend).
+#   - frontend (nginx) is the only entry point and proxies /api/ to backend:8000.
+#     Port 3000 is published on all interfaces so that cloudflared can reach it
+#     (binding it to 127.0.0.1 breaks the tunnel unless cloudflared runs on the
+#     host itself). Do not forward 3000 on the router: access must go through
+#     Cloudflare Access.
+
 services:
   db:
     image: postgres:16
     container_name: miam-db
-    env_file:
-      - ./backend/.env
-    ports:
-      - "127.0.0.1:5432:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_DB:-recipes}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d recipes"]
-      interval: 1s
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
       timeout: 5s
       retries: 10
-    security_opt:
-      - no-new-privileges:true
     restart: unless-stopped
 
   backend:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
+    image: ghcr.io/louisstefanuto/miam-backend:latest
     container_name: miam-backend
-    env_file:
-      - ./backend/.env
-    ports:
-      - "127.0.0.1:8000:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-recipes}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY is required}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?GOOGLE_CLIENT_ID is required}
+      CORS_ORIGINS: ${CORS_ORIGINS:-["http://localhost","http://localhost:3000"]}
+    expose:
+      - "8000"
     depends_on:
       db:
         condition: service_healthy
     volumes:
       - images:/app/images
-    security_opt:
-      - no-new-privileges:true
     cap_drop:
       - ALL
     restart: unless-stopped
 
   frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
-    env_file:
-      - ./frontend/.env
+    image: ghcr.io/louisstefanuto/miam-frontend:latest
+    container_name: miam-frontend
+    environment:
+      VITE_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?GOOGLE_CLIENT_ID is required}
     ports:
-      - "127.0.0.1:3000:80"
+      - "3000:80"
     depends_on:
-      backend:
-        condition: service_started
-    security_opt:
-      - no-new-privileges:true
+      - backend
     restart: unless-stopped
-
-  dozzle:
-    image: amir20/dozzle:latest
-    container_name: miam-dozzle
-    ports:
-      - "127.0.0.1:9999:8080"
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-    profiles:
-      - debug
 
 volumes:
   pgdata:

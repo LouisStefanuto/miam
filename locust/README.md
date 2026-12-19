@@ -6,7 +6,7 @@ Load testing for the Miam recipe API using [Locust](https://locust.io/).
 
 - Python 3.13+
 - [uv](https://docs.astral.sh/uv/)
-- Miam backend running (via `docker compose up` or `make start` from project root)
+- Miam backend running (via `docker compose --env-file .env up` or `make start` from project root)
 
 ## Setup
 

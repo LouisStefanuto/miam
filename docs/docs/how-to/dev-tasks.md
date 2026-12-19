@@ -70,9 +70,9 @@ See `locust/README.md` for details. **Run against a staging environment, never p
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
 | `connection refused` from backend on first start | Postgres not ready yet | Wait a few seconds — the backend has a `depends_on: service_healthy` guard, but on slow machines it can still race |
-| `401 Unauthorized` after sign-in | `GOOGLE_CLIENT_ID` mismatch between frontend and backend, or your email is not a Google Auth **Test user** | Re-check both `.env` files; add your account under **Audience > Test users** |
+| `401 Unauthorized` after sign-in | `GOOGLE_CLIENT_ID` mismatch between frontend and backend, or your email is not a Google Auth **Test user** | Re-check `GOOGLE_CLIENT_ID` in `.env` (shared by both); add your account under **Audience > Test users** |
 | Google popup shows `origin not allowed` | The frontend URL is not in the OAuth client's allowed origins | Add the exact origin (scheme + host + port) in Google Cloud Console |
-| Browser request blocked by CORS | `CORS_ORIGINS` in `backend/.env` does not list the frontend origin | Add the frontend origin to `CORS_ORIGINS` and restart the backend |
+| Browser request blocked by CORS | `CORS_ORIGINS` in `.env` does not list the frontend origin | Add the frontend origin to `CORS_ORIGINS` and restart the backend |
 | Cookie not sent on production | Frontend served over HTTP, but the cookie is `secure=True` | Put the site behind HTTPS (see [Production deployment](production.md#4-tls-termination)) |
 | `make install` fails on `uv sync` | Python 3.13 not available to `uv` | Run `uv python install 3.13` |
 | Database schema looks stale | Old volume from a previous schema | `make clean` (drops the `pgdata` volume), then `make start`. **Do NOT run this in production** — it deletes the database |
@@ -82,7 +82,7 @@ See `locust/README.md` for details. **Run against a staging environment, never p
 Container logs are usually the fastest way to diagnose runtime issues:
 
 ```bash
-docker compose logs -f backend
-docker compose logs -f frontend
-docker compose logs -f db
+docker compose --env-file .env logs -f backend
+docker compose --env-file .env logs -f frontend
+docker compose --env-file .env logs -f db
 ```
