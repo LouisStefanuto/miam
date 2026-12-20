@@ -16,6 +16,7 @@ from miam.domain.services import (
     RecipeShareService,
 )
 from miam.infra.db.session import SessionLocal
+from miam.infra.event_broker import InMemoryEventBroker
 from miam.infra.exporter_markdown import MarkdownExporter
 from miam.infra.exporter_word import WordExporter
 from miam.infra.google_auth import GoogleTokenVerifier
@@ -100,6 +101,41 @@ def get_current_user_id(
         ) from exc
 
 
+def get_stream_user_id(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_security),  # noqa: B008
+    miam_auth_token: str | None = Cookie(default=None),  # noqa: B008
+    settings: AuthSettings = Depends(get_auth_settings),  # noqa: B008
+) -> UUID:
+    """Authenticate a long-lived stream from the JWT alone.
+
+    Unlike ``get_current_user_id`` this never opens a database session: one
+    held for as long as the stream lives would exhaust the connection pool.
+    """
+    token = miam_auth_token or (credentials.credentials if credentials else None)
+    if not token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Not authenticated",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    try:
+        return _get_jwt_handler(settings).decode_access_token(token)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired token",
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from exc
+
+
+# One broker for the whole process: connections and publishers must share it.
+_event_broker = InMemoryEventBroker()
+
+
+def get_event_broker() -> InMemoryEventBroker:
+    return _event_broker
+
+
 def get_recipe_management_service(
     db: Session = Depends(get_db),  # noqa: B008
 ) -> RecipeManagementService:
@@ -115,7 +151,7 @@ def get_recipe_share_service(
     share_repo = RecipeShareRepository(db)
     user_repo = UserRepository(db)
     recipe_repo = RecipeRepository(db)
-    return RecipeShareService(share_repo, user_repo, recipe_repo)
+    return RecipeShareService(share_repo, user_repo, recipe_repo, _event_broker)
 
 
 def get_recipe_export_service(

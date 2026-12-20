@@ -10,6 +10,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { API_BASE } from '@/lib/config';
 import { handleCfRedirect } from '@/lib/api';
+import { useServerEvents } from '@/hooks/use-server-events';
 
 interface User {
   name: string;
@@ -53,6 +54,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+
+  // The server pushes share changes; nothing polls for them.
+  useServerEvents(isAuthenticated);
 
   // Restore user display info from localStorage and verify the cookie is still valid.
   useEffect(() => {
